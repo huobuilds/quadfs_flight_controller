@@ -32,8 +32,8 @@
 
 
 #define M_PI 3.14159265358979323846f /* pi */
-#define IMU_ROLL_TILT_OFFSET 0.3175f
-#define IMU_PITCH_TILT_OFFSET 0.4663f;
+#define IMU_ROLL_TILT_OFFSET -0.3175f
+#define IMU_PITCH_TILT_OFFSET -0.4663f;
 static int tick_time = TASK_INTERVAL_MS;
 
 
@@ -90,8 +90,8 @@ filter_t filter_process_data_ex()
 
     iekf_t iekf_angles = iekf_orientation_estimation(tick_time, self->imu_data);
     self->imu_f_data = iekf_angles;
-    self->imu_f_data.roll =  self->imu_f_data.roll + IMU_ROLL_TILT_OFFSET;//apply tilt offset
-    self->imu_f_data.pitch =  -1.0f*self->imu_f_data.pitch + IMU_PITCH_TILT_OFFSET;//apply tilt offset
+    self->imu_f_data.roll =  self->imu_f_data.roll - IMU_ROLL_TILT_OFFSET;//find and apply your own imu mounting offset using step 2 in the readme
+    self->imu_f_data.pitch =  -1.0f*self->imu_f_data.pitch - IMU_PITCH_TILT_OFFSET;//find and apply your own imu mounting offset using step 2 in the readme
     
     return (*self);
 }

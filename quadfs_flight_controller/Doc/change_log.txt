@@ -1,3 +1,9 @@
+Firmware version string: "QuadFS v1.1.2"
+Date: 15-08-2026
+
+- Applied IMU offset subtraction directly in filter.c at lines 93–94 instead of in the definitions.
+- Updated the README with the STM32CubeIDE toolchain setup (GNU Arm Toolchain: 10.3-2021.10).
+
 Firmware version string: "QuadFS v1.1.1"
 Date: 25-07-2026
 

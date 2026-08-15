@@ -77,6 +77,13 @@ You can optionally specify a folder name: `git clone <url> my-folder-name`
 
 ### 3. Build
 
+## STM32CubeIDE Toolchain Setup
+
+1. Open **Window → Preferences → STM32Cube → Toolchain Manager**.
+2. Install/select **GNU Tools for STM32 10.3-2021.10**.
+⚠️ Newer toolchains may cause compilation errors with this project.
+3. In **Project → Properties → C/C++ Build → Settings**, select the same toolchain.
+
 Press `Ctrl+B`. A successful build ends with `0 errors` — warnings are expected and can be ignored. Once built, the debug button becomes active.
 
 ### 4. Connect the ST-Link
