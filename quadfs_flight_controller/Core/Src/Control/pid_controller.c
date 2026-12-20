@@ -29,30 +29,6 @@
 #include <stdbool.h>
 #include "radio.h"
 
-#define THRUST_TABLE_SIZE 8
-
-//920kv, 8045 propellers
-static const float thrust_table_N[THRUST_TABLE_SIZE] = {
-    0.000f,
-    0.245f,
-    0.441f,
-    0.540f,
-    0.834f,
-    1.619f,
-    2.109f,
-    3.875f
-};
-
-static const uint16_t pwm_table[THRUST_TABLE_SIZE] = {
-    2000,
-    2504,
-    2636,
-    2752,
-    2928,
-    3354,
-    3518,
-    4000
-};
 
 typedef struct pid
 {
@@ -107,22 +83,16 @@ typedef struct pid
     float F2;
     float F3;
     float F4;
-
-    bool first_entry;
-    float last_excution_time;
-
-    setpoint_t pid_setpoint;
-
 } pid_param_t;
-pid_param_t pid_param;
+static pid_param_t pid_param;
 
 static float moment_limit(float moment, float limit);
 static bool check_sign(float moment, float error);
 static bool check_saturation(float moment, float moment_temp);
 static float calc_integral(bool is_saturated, bool is_same_sign, float error, float integral, float dt);
-static void motor_mixing();
-static void saturate_force();
-static pwm_t force_to_pwm();
+static void motor_mixing(const setpoint_t setpoint);
+static void saturate_force(void);
+static pwm_t force_to_pwm(void);
 static float limit_force(float F);
 static float calc_pwm(float F);
 static void limit_correction();
@@ -133,8 +103,6 @@ static void calc_derivative_part(const imu_t imu);
 static void calc_integral_part();
 static void calc_proportional_part(const setpoint_t setpoint, const iekf_t actual,const imu_t imu);
 static float wrap_180(float angle);
-static uint16_t thrust_to_pwm(float F_N);
-static uint16_t interp_pwm_table(float F_N, uint8_t i);
 
 // Wrap any angle to ±180°
 static float wrap_180(float angle)
@@ -174,9 +142,6 @@ void init_pid_attitude_heading_controller(const float dt)
     pid_param.max_thrust = MAX_THRUST;
     pid_param.pwm_max = PWM_MAX;
     pid_param.pwm_min = PWM_MIN;
-
-    pid_param.first_entry = true;
-    pid_param.last_excution_time = (float)HAL_GetTick();
 }
 pwm_t pid_attitude_heading_controller(const imu_t imu, const setpoint_t setpoint, const filter_t actual)
 {
@@ -194,7 +159,6 @@ pwm_t pid_attitude_heading_controller(const imu_t imu, const setpoint_t setpoint
     //  */
 
 
-    //put in a state machine
     calc_proportional_part(setpoint, actual.imu_f_data,imu);
     calc_integral_part();
     calc_derivative_part(imu);
@@ -286,11 +250,11 @@ static float calc_integral(bool is_saturated, bool is_same_sign, float error, fl
 }
 static bool check_saturation(float moment, float moment_temp)
 {
-    return !(moment == moment_temp) ? true : false;
+    return moment != moment_temp;
 }
 static bool check_sign(float moment, float error)
 {
-    return (moment * error) > 0 ? true : false;
+    return (moment * error) > 0.0f;
 }
 static float moment_limit(float moment, float limit)
 {
@@ -302,10 +266,7 @@ static float moment_limit(float moment, float limit)
 
 static void motor_mixing(const setpoint_t setpoint)
 {
-
-    static float throttle_force = 0;
-
-    throttle_force = setpoint.throttle_z;
+    float throttle_force = setpoint.throttle_z;
     
     float pid_max = PID_LIMIT; // N allowed for roll,pitch and yaw pid
     float K_F_M = K_F / K_M;   
@@ -349,52 +310,4 @@ static float limit_force(float F)
 static float calc_pwm(float F)
 {
     return (int)((pid_param.pwm_min + ((F - pid_param.min_thrust) * (pid_param.pwm_max - pid_param.pwm_min)) / (pid_param.max_thrust - pid_param.min_thrust)));
-
-    //return  (float)thrust_to_pwm(F);
-}
-
-static uint16_t thrust_to_pwm(float F_N)
-{
-    if (F_N <= thrust_table_N[0]) {
-        return pwm_table[0];
-    }
-
-    if (F_N >= thrust_table_N[THRUST_TABLE_SIZE - 1]) {
-        return pwm_table[THRUST_TABLE_SIZE - 1];
-    }
-
-    if (F_N <= thrust_table_N[1]) {
-        return interp_pwm_table(F_N, 0);
-    }
-    else if (F_N <= thrust_table_N[2]) {
-        return interp_pwm_table(F_N, 1);
-    }
-    else if (F_N <= thrust_table_N[3]) {
-        return interp_pwm_table(F_N, 2);
-    }
-    else if (F_N <= thrust_table_N[4]) {
-        return interp_pwm_table(F_N, 3);
-    }
-    else if (F_N <= thrust_table_N[5]) {
-        return interp_pwm_table(F_N, 4);
-    }
-    else if (F_N <= thrust_table_N[6]) {
-        return interp_pwm_table(F_N, 5);
-    }
-    else {
-        return interp_pwm_table(F_N, 6);
-    }
-}
-
-static uint16_t interp_pwm_table(float F_N, uint8_t i)
-{
-    float F1 = thrust_table_N[i];
-    float F2 = thrust_table_N[i + 1];
-
-    float PWM1 = (float)pwm_table[i];
-    float PWM2 = (float)pwm_table[i + 1];
-
-    float pwm = PWM1 + ((F_N - F1) * (PWM2 - PWM1)) / (F2 - F1);
-
-    return (uint16_t)(pwm + 0.5f);
 }

@@ -22,78 +22,69 @@
  */
 
 #include "status_monitor.h"
+#include "controller.h"
 #include "quadfs_def.h"
 #include "main.h"
-#include "stm32f4xx_hal.h"
-#include "filter.h"
-#include "radio.h"
-#include "setpoint.h"
-#include "motor_pwm.h"
-#include "usb_device.h"
-#include "usbd_cdc_if.h"
-TaskHandle_t Status_indicator_Handle;
-BaseType_t Status_indicator_return_Handle;
+#include "task.h"
 
-TickType_t xLastWakeTime;
-static int tick_time = 20;// ticks 1 tick -> 1ms, 20ticks -> 20ms -> 50Hz  update freq.
-static bool launch_once = true;
-uint8_t quadfs_state = 0;
+TaskHandle_t Status_indicator_Handle = NULL;
 
-extern uint16_t channels[channel_on]; // 0 roll,1-pitch,2-lift/throttle,3-yaw,4-SWA,7-SWD
+static const uint8_t tick_time = 20U; // 20 ms, 50 Hz update frequency.
 
-static void status_monitor(void *pvParameters);
+static void status_monitor(void *arg);
 
+// Public members ========================================================
 
-void status_monitor_launch()
+uint8_t status_monitor_init(void)
 {
-	if (launch_once)
-	{
-		Status_indicator_return_Handle = xTaskCreate(status_monitor, "Status indicator Activity Task",
-													 configMINIMAL_STACK_SIZE*4,
-													 NULL, MONITOR_PRIORITY, &Status_indicator_Handle);
-		launch_once = false;
-	}
+    if (Status_indicator_Handle != NULL)
+        return 1U;
+
+    return xTaskCreate(status_monitor, "Status indicator Activity Task",
+                       configMINIMAL_STACK_SIZE * 4,
+                       NULL, MONITOR_PRIORITY, &Status_indicator_Handle) == pdPASS ? 1U : 0U;
 }
 
-static void status_monitor(void *pvParameters)
+// Private members =======================================================
+
+static void status_monitor(void *arg)
 {
+    (void)arg;
+
+    TickType_t xLastWakeTime = xTaskGetTickCount();
     uint32_t last_toggle_time = HAL_GetTick();
     bool first_entry = true;
+    controller_t ctrl_data;
 
-	// Initialize the xLastWakeTime variable with the current time.
-	xLastWakeTime = xTaskGetTickCount();
-	while (1)
-	{
+    while (true)
+    {
         uint32_t now = HAL_GetTick();
 
-        if (quadfs_state == controller_enabled)
+        if (ctrl_output_data(&ctrl_data) &&
+            ctrl_data.ctrl_state == controller_enabled)
         {
-            //armed
-            if(first_entry){
-                //armed
-                HAL_GPIO_WritePin(status_led_GPIO_Port, status_led_Pin, GPIO_PIN_SET);// LED ON
+            // Armed.
+            if (first_entry)
+            {
+                HAL_GPIO_WritePin(status_led_GPIO_Port, status_led_Pin, GPIO_PIN_SET);
                 first_entry = false;
             }
+
+            last_toggle_time = now;
         }
         else
-        {   
-            //unarmed
+        {
+            // Unarmed or no controller data available.
             first_entry = true;
 
-            if ((now - last_toggle_time) >= 100U)
-            {//one cycle: on 100ms, off 100ms, cycle 200ms, ie 5Hz blink
+            if ((now - last_toggle_time) >= 500U)
+            {
+                // ON 500 ms, OFF 500 ms: 1 Hz blink.
                 HAL_GPIO_TogglePin(status_led_GPIO_Port, status_led_Pin);
-                last_toggle_time += 100U;
+                last_toggle_time = now;
             }
-            
         }
 
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(tick_time));
-
     }
-}
-
-void quadfs_status(enum control_states ctrl_state)
-{
-    quadfs_state = ctrl_state;
 }

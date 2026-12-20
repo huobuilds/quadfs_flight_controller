@@ -22,23 +22,23 @@
  */
 #ifndef CONTROLLER_H
 #define CONTROLLER_H
-#include "filter.h"
+
+#include <stdint.h>
+#include <stdbool.h>
 #include "quadfs_def.h"
+#include "filter.h"
 #include "motor_pwm.h"
 #include "setpoint.h"
 
-
 typedef struct controller
 {
+    enum control_states ctrl_state;
     pwm_t pwm_data;
     setpoint_t setpoint_data;
     filter_t filter_data;
 } controller_t;
 
-
-controller_t *const controller_create();
-void controller_destory(controller_t *self);
-controller_t ctrl_output_data();
-BaseType_t controller_launch_thread(controller_t *const self);
+uint8_t controller_init(void);
+uint8_t ctrl_output_data(controller_t *output);
 
 #endif // CONTROLLER_H

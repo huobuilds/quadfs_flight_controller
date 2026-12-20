@@ -23,6 +23,8 @@
 #ifndef I2C_H
 #define I2C_H
 #include <stdint.h>
-void config_12c1_node( uint8_t saddr,  uint8_t mem_addr, uint8_t data,  uint8_t data_len);
+
+uint8_t config_12c1_node( uint8_t saddr,  uint8_t mem_addr, uint8_t data,  uint8_t data_len);
 uint8_t i2c1_read(uint8_t saddr, uint8_t maddr, uint8_t data_len, uint8_t *buffer);
+
 #endif

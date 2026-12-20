@@ -23,6 +23,8 @@
 #ifndef IMU_H
 #define IMU_H
 #include <stdbool.h>
+#include <stdint.h>
+
 #define PWR_MGMT_1 0x6B		  // Power Management. Typical values:0x00(run mode)
 #define ADDRESS_AD0_LOW (0x68<<1)  // address pin AD0 to  low (GND), default for InvenSense evaluation board
 #define ADDRESS_AD0_HIGH (0x69<<1) // address pin AD0 to  high (VCC)
@@ -48,10 +50,31 @@
 #define GYRO_ZOUT_L 0x48
 
 #define SMPLRT_DIV 0x19	  // Sample Rate Divider. Typical values:0x07for (125Hz) sample rate , ie (1KHz/(1 + 0x07)) internal sample rate
-#define CONFIG 0x1A		  // Low Pass Filter.Typical values:0x06(5Hz)
+#define CONFIG 0x1A		  // Low Pass Filter reg
 #define GYRO_CONFIG 0x1B  // Gyro Full Scale Select. Typical values:0x10(1000dps)
 #define ACCEL_CONFIG 0x1C // Accel Full Scale Select. Typical values:0x01(2g)
 #define ACCEL_CONFIG2 0x1D // set cutoff freq for low pass filter for acc.
+
+
+#define ACCEL_4g       0x08
+#define ACCEL_8g       0x10
+#define GYRO_500dps    0x08
+#define GYRO_1000dps   0x10
+#define RUN_MODE       0x00
+#define CUTOFF_5HZ      0x06 // 0x06(5Hz
+#define CUTOFF_94HZ 0x02   // 94Hz cutoff gyro
+#define UPDATE_125HZ      0x07
+#define UPDATE_1KHZ      0x00
+
+#define MAG_PWR_DOWN    0x00
+#define ROM_ACCESS_MODE 0x0F
+#define MAG_RES         0x16
+#define BYPASS_REG      0x37
+#define BYPASS_EN       0x02
+
+#define MAX_INIT_RETRIES      20U
+#define GYRO_CALIB_TIMEOUT_MS 6000U
+
 
 // MAG:AK8963
 #define AK8963_ADDRESS  (0x0C << 1) // Address of magnetometer
@@ -102,6 +125,6 @@ typedef struct imu
 #define ACC_X_SCALE_G   0.9966f
 // Note: calc. offset and scale for any new accelerometer sensor
 
-void init_mpu(void);
+uint8_t init_mpu(void);
 imu_t update_mpu_imu();
 #endif 

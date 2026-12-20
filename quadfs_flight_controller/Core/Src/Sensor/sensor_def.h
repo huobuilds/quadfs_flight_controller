@@ -23,8 +23,7 @@
 #ifndef SENSOR_DEF_H
 #define SENSOR_DEF_H
 
-#define DEFAULT_PARAM 0.0f
-#define	SCALE  100.0f
+
 
 
 #endif // SENSOR_DEF_H

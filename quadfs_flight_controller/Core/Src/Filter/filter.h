@@ -22,30 +22,30 @@
  */
 #ifndef FILTER_H
 #define FILTER_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
 #include "sensor.h"
 #include "quadfs_def.h"
 #include "iekf.h"
 #include "complementary_filter.h"
 
-
 typedef struct filter_parameter
 {
-	float gain;
+    float gain;
 } filter_param_t;
-
 
 typedef struct filter
 {
-	iekf_t imu_f_data;
-	imu_t imu_data;
-	compf_t compf_data;
-	filter_param_t filter_param;
+    iekf_t imu_f_data;
+    imu_t imu_data;
+    compf_t compf_data;
+    filter_param_t filter_param;
 } filter_t;
 
-filter_t *const filter_create(filter_param_t filter_param);
-void filter_destory(filter_t *self);
-filter_t filter_output_data();
-filter_t filter_process_data_ex();
+uint8_t filter_init(void);
+filter_t filter_update(void);
 
 
 #endif // FILTER_H

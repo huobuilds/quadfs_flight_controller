@@ -20,52 +20,19 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  ******************************************************************************
  */
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <stdint.h>
-#include <time.h>
-#include <stdbool.h>
 #include "sensor.h"
-#include "sensor_def.h"
-#include "stm32f4xx_hal.h"
-#include "imu.h"
 
-extern UART_HandleTypeDef huart2;
+static sensor_t sensor;
 
-static bool create_once = true;
-static void sensor_param_init(sensor_param_t sensor_param);
-static sensor_t *self = NULL;
+// Public members ========================================================
 
-// constructor and destructor ============================================
-sensor_t *const sensor_create(sensor_param_t sensor_param)
+uint8_t sensor_init(void)
 {
-	if (create_once)
-	{
-		self = (sensor_t *)malloc(sizeof(sensor_t));
-		sensor_param_init(sensor_param);
-		create_once = false;
-	}
-	return self;
-}
-void sensor_destory(sensor_t *self)
-{
-	free(self);
+    return init_mpu();
 }
 
-// Private members =======================================================
-static void sensor_param_init(sensor_param_t sensor_param)
+sensor_t sensor_update(void)
 {
-	self->sensor_param.alpha = sensor_param.alpha;
-}
-
-sensor_t sensor_process_data_ex()
-{
-	self->imu_data = update_mpu_imu();
-	return (*self);
-}
-
-sensor_t sensor_output_data()
-{
-	return (*self);
+    sensor.imu_data = update_mpu_imu();
+    return sensor;
 }

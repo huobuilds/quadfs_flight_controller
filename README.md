@@ -2,7 +2,7 @@
 
 ## Overview
 
-QuadFS is an open drone flight controller built from the ground up in embedded C on an STM32 microcontroller.
+QuadFS is an educational open drone flight controller built from the ground up in embedded C on an STM32 microcontroller.
 
 Every stage of the system is documented and explained so developers can understand how a complete flight controller works, from raw sensor data to stable flight.
 
@@ -39,9 +39,8 @@ The repository also contains supporting engineering resources used during develo
 - Test references
 
 - [QuadFS Course on YouTube](https://www.youtube.com/playlist?list=PLBTVuKQ1XcVpDQbM3uqsKZsAigoQidbD6)
-- [Course Details on Notion](https://bit.ly/4u76gaa)
-- [Join the QuadFS Update List](https://forms.gle/EV1pthPxSTT2N7R58)
-- [Follow Huobuilds on Instagram](https://www.instagram.com/huobuilds?igsh=YndnaHF2aGE1b211)
+- [Course Details on Notion](https://huobuilds.notion.site/QuadFS-Quadcopter-From-Scratch-3719190ea39680c8b558d647597c6cf5)
+- [Join on Discord](discord.gg/H9hEqw8CxG)
 
 
 ## YouTube Course
@@ -77,6 +76,13 @@ You can optionally specify a folder name: `git clone <url> my-folder-name`
 
 ### 3. Build
 
+## STM32CubeIDE Toolchain Setup
+
+1. Open **Window → Preferences → STM32Cube → Toolchain Manager**.
+2. Install/select **GNU Tools for STM32 10.3-2021.10**.
+⚠️ Newer toolchains may cause compilation errors with this project.
+3. In **Project → Properties → C/C++ Build → Settings**, select the same toolchain.
+
 Press `Ctrl+B`. A successful build ends with `0 errors` — warnings are expected and can be ignored. Once built, the debug button becomes active.
 
 ### 4. Connect the ST-Link
@@ -106,9 +112,6 @@ QuadFS firmware is licensed under the GNU General Public License v3.0
 (or later) - see [LICENSE](LICENSE). You are free to use, study, modify,
 and share it; anything you distribute that is built from it must remain
 under the GPL with source available.
-
-For commercial licensing without GPL obligations, contact
-huobuilds@gmail.com.
 
 Course videos, documents, and other non-code materials are (c) Henry
 Odoemelem and licensed under CC BY-NC 4.0 unless stated otherwise.
