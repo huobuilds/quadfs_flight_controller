@@ -23,12 +23,8 @@
 #ifndef TELEMETRY_H
 #define TELEMETRY_H
 
-#include "sensor.h"
-#include "filter.h"
-#include "controller.h"
-#include "setpoint.h"
-#include "complementary_filter.h"
+#include <stdint.h>
 
-BaseType_t telemetry_launch_thread();
+uint8_t telemetry_init(void);
 
 #endif // TELEMETRY_H

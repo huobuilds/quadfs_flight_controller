@@ -27,7 +27,8 @@
 #include "task.h"
 #include "semphr.h"
 #include "stm32f4xx_hal.h"
-
+#include <stdint.h>
+#include "queue.h"
 
 #define CONTROLLER_PRIORITY 3
 #define FILTER_PRIORITY 3
@@ -47,9 +48,63 @@
 //------------------------------------------------------------
 #define TASK_INTERVAL_MS 3
 
-#define M_PI 3.14159265358979323846f /* pi */
+#ifndef M_PI
+#define M_PI 3.14159265358979323846f
+#endif
 
-#define  FIRMWARE_VERSION_STRING "QuadFS v1.1.2"
+#define  FIRMWARE_VERSION_STRING "QuadFS v1.2.0"
+
+#define DRONE_ID 0x01U
+
+// Submodule IDs
+typedef enum
+{
+    MODULE_GENERAL = 0x00,
+    MODULE_MOTOR,
+    MODULE_SENSOR,
+    MODULE_FILTER,
+    MODULE_CONTROL,
+    MODULE_STATUS,
+    MODULE_TELEMETRY
+} module_id_t;
+
+// Message types
+typedef enum
+{
+    MSG_INFO = 0x00,
+    MSG_WARNING = 0x01,
+    MSG_ERROR = 0x02
+} msg_type_t;
+
+// Status codes
+#define APP_INIT_COMPLETE       0x01U
+
+// Initialization error codes
+#define SENSOR_INIT_FAILED      0x01U
+#define FILTER_INIT_FAILED      0x02U
+#define CONTROLLER_INIT_FAILED  0x03U
+#define TELEMETRY_INIT_FAILED   0x04U
+#define STATUS_INIT_FAILED      0x05U
+#define SCHEDULER_START_FAILED  0x06U
+#define APP_UNKNOWN_FAULT       0x07U
+
+// Controller data IDs
+typedef enum
+{
+    PWM1_ID = 0x00,
+    PWM2_ID,
+    PWM3_ID,
+    PWM4_ID
+} ctrl_data_id_t;
+
+typedef enum
+{
+    ROLL_ID = 0x00,
+    PITCH_ID,
+    YAW_ID
+} filter_data_id_t;
+
+#define ANGLE_SCALE 10.0f
 
 #define TO_RAD (M_PI / 180.0f)
 #define TO_DEG (180.0f / M_PI)
@@ -100,12 +155,7 @@
  */
 #define YAW_MOMENT_LIMIT 0.0531f //  yaw can only command +-1N of thrust
 
-extern QueueHandle_t sensor_telemetry_q;
-extern QueueHandle_t filter_telemetry_q;
 extern QueueHandle_t controller_telemetry_q;
-
-extern QueueHandle_t sensor_filter_q;
-extern QueueHandle_t filter_controller_q;
 
 extern TaskHandle_t Status_indicator_Handle;
 extern TaskHandle_t controller_run_Handle;

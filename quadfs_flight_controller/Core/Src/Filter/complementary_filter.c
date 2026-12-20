@@ -31,7 +31,7 @@
 
 #define M_PI 3.14159265358979323846 /* pi */
 
-comp_filter_angle(const float sample_time_ms,imu_t imu_data, float *new_angle, uint8_t len)
+void comp_filter_angle(const float sample_time_ms,imu_t imu_data, float *new_angle, uint8_t len)
 {
  
     static float angle_pitch_acc = 0;
@@ -43,15 +43,11 @@ comp_filter_angle(const float sample_time_ms,imu_t imu_data, float *new_angle, u
     static bool first_entry = true;
     static double to_deg = ((double)180.0 / M_PI);
     double resultant = 0;
-    static float last = 0;
-    float now;
-    float angle_yaw_mag;
-    float angle_yaw;
 
     angle_roll_acc  = atan2f(imu_data.accYn, imu_data.accZn) * to_deg;
     angle_pitch_acc = atan2f(-imu_data.accXn, sqrtf(imu_data.accYn * imu_data.accYn + imu_data.accZn * imu_data.accZn)) * to_deg;
     
-    float dt = sample_time_ms;
+    float dt = sample_time_ms*0.001f;
 
     if (first_entry)
     {
@@ -69,7 +65,7 @@ comp_filter_angle(const float sample_time_ms,imu_t imu_data, float *new_angle, u
         // if ( resultant > 0.85f &&  resultant < 1.15f){
         //     angle_roll  = (angle_roll  + imu_data.gyroXn * dt) * alphar + angle_roll_acc  * (1.0f - alphar);
         //     angle_pitch = (angle_pitch + imu_data.gyroYn * dt) * alphap + angle_pitch_acc * (1.0f - alphap);
-        // }else{//skip acc vibrations
+        // }else{//skip acc
         //     angle_roll  = (angle_roll  + imu_data.gyroXn * dt);
         //     angle_pitch = (angle_pitch + imu_data.gyroYn * dt);
         // }

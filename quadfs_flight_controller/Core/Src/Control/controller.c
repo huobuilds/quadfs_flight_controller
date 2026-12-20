@@ -20,141 +20,131 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  ******************************************************************************
  */
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <stdbool.h>
-#include "pid_controller.h"
+
 #include "controller.h"
-#include "controller_def.h"
+#include "task.h"
 #include "queue.h"
+#include "pid_controller.h"
 #include "radio.h"
-#include "status_monitor.h"
-#include "imu.h"
-#include "stm32f4xx_hal.h"
-#include "main.h"
+#include <stdbool.h>
 
-static enum control_states ctrl_state = controller_disabled;
+static controller_t ctrl;
+static const uint8_t tick_time = TASK_INTERVAL_MS; // 3 ms, approximately 333 Hz.
 
-static void controller_run(void *const self_);
-static void controller_process_data();
-static void quadfs_status_indicator();
-static controller_t ouptut_c;
+QueueHandle_t controller_telemetry_q = NULL;
+TaskHandle_t controller_run_Handle = NULL;
 
-QueueHandle_t controller_telemetry_q;
-TaskHandle_t controller_run_Handle;
-BaseType_t controller_run_return_Handle;
-static bool create_once = true;
-static bool launch_once = true;
-
-//ticks 1 tick -> 1ms, 3ticks -> 3ms -> 333Hz  loop freq
-//------------------------------------------------------------
-// control loop freq(set to 333Hz) < PWM freq (set to 400Hz)
-// to allow for pwm/motor updating without interruption
-//------------------------------------------------------------
-static uint8_t tick_time = TASK_INTERVAL_MS;
-static controller_t *self = NULL;
-
-// constructor and destructor ============================================
-controller_t *const controller_create()
-{
-    if (create_once)
-    {
-        self = (controller_t *)malloc(sizeof(controller_t));
-    }
-    return self;
-}
-
-void controller_destory(controller_t *self)
-{
-    free(self);
-}
+static void controller_run(void *arg);
+static void controller_update(void);
+static void controller_reset(float yaw);
 
 // Public members ========================================================
-BaseType_t controller_launch_thread(controller_t *const self)
+
+uint8_t controller_init(void)
 {
-    if (launch_once)
-    {
-        controller_telemetry_q = xQueueCreate(QUEUE_LENGTH, sizeof(controller_t));
-        controller_run_return_Handle = xTaskCreate(controller_run, "Controller Activity Task",
-                                                  configMINIMAL_STACK_SIZE*8,
-                                                   (void *)self, CONTROLLER_PRIORITY, &controller_run_Handle);
-        launch_once = false;
-    }
-    return controller_run_return_Handle;
+    if (controller_run_Handle != NULL)
+        return 1U;//alread initialized
+
+    ctrl.pwm_data = turn_motors_off();
+    ctrl.ctrl_state = controller_disabled;
+
+    controller_reset(0.0f);
+
+    if (controller_telemetry_q == NULL)
+        controller_telemetry_q = xQueueCreate(1, sizeof(controller_t));
+
+    if (controller_telemetry_q == NULL)
+        return 0U;//queue cannot should not be null after creation
+
+    return xTaskCreate(controller_run, "Controller Activity Task",
+                       configMINIMAL_STACK_SIZE * 8,
+                       NULL, CONTROLLER_PRIORITY,
+                       &controller_run_Handle) == pdPASS;
+}
+
+uint8_t ctrl_output_data(controller_t *output)
+{
+    if (output == NULL || controller_telemetry_q == NULL)
+        return 0U;
+
+    return xQueuePeek(controller_telemetry_q, output, 0) == pdPASS;
 }
 
 // Private members =======================================================
 
-static void controller_run(void *const self_)
+static void controller_run(void *arg)
 {
-    TickType_t xLastWakeTime;
-    // Initialize the xLastWakeTime variable with the current time.
-    xLastWakeTime = xTaskGetTickCount();
+    (void)arg;
+    TickType_t xLastWakeTime = xTaskGetTickCount();
 
     while (true)
     {
         update_channels();
-        self->filter_data = filter_process_data_ex();
-        controller_process_data();
+        ctrl.filter_data = filter_update();
+
+        controller_update();
+
+        // Publish controller data for telemetry and status monitoring.
+        xQueueOverwrite(controller_telemetry_q, &ctrl);
+
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(tick_time));
     }
 }
 
-static void controller_process_data()
+static void controller_reset(float yaw)
 {
-    //SWA 1000 is up(use for off or disarm), 2000 is down (for on or arm )
-    uint16_t CH_MID = 1500;
+    init_setpoints(yaw);
+    init_pid_attitude_heading_controller(tick_time * 0.001f);
+}
 
-    switch (ctrl_state)
+static void controller_update(void)
+{
+    const bool arm_on = channels[CH_SWA] > 1500U;
+    const bool throttle_low = channels[CH_THR] <= 1100U;
+
+    switch (ctrl.ctrl_state)
     {
-        case safe_start:
-            self->pwm_data = turn_motors_off();
-            if (channels[CH_SWA] < CH_MID)
-            {
-                ctrl_state = start_stage;
-            }
-        case start_stage:
-            self->pwm_data = turn_motors_off();
-            if (channels[CH_SWA] > CH_MID)
-            {
-                init_setpoints(self->filter_data.imu_f_data.yaw);
-                init_pid_attitude_heading_controller((float)(tick_time*0.001f));
-                ctrl_state = controller_enabled;
-            }
+        case controller_disabled:
+            ctrl.pwm_data = turn_motors_off();
+            if (!arm_on && throttle_low) ctrl.ctrl_state = start_stage;
             break;
-        case controller_enabled:
-            if (channels[CH_SWA] < CH_MID)
+
+        case start_stage:
+            ctrl.pwm_data = turn_motors_off();
+
+            if (!throttle_low){
+                ctrl.ctrl_state = controller_disabled;
+            }
+            else if (arm_on)
             {
-                ctrl_state = controller_disabled;
+                controller_reset(ctrl.filter_data.imu_f_data.yaw);
+                ctrl.ctrl_state = controller_enabled;
+            }
+
+            break;
+
+        case controller_enabled:
+            if (!arm_on)
+            {
+                ctrl.pwm_data = turn_motors_off();
+                ctrl.ctrl_state = controller_disabled;
                 break;
             }
 
-            self->setpoint_data = update_setpoints(self->filter_data.imu_data.gyroZnf,
-                                                   self->filter_data.imu_f_data.yaw, 
-                                                   tick_time);
-            self->pwm_data = pid_attitude_heading_controller(self->filter_data.imu_data, 
-                                                             self->setpoint_data,
-                                                             self->filter_data);
+            ctrl.setpoint_data = update_setpoints(ctrl.filter_data.imu_data.gyroZnf,
+                                                    ctrl.filter_data.imu_f_data.yaw,
+                                                    tick_time);
 
-            set_motors_pwm(self->pwm_data);
+            ctrl.pwm_data = pid_attitude_heading_controller(ctrl.filter_data.imu_data,
+                                                            ctrl.setpoint_data,
+                                                            ctrl.filter_data);
+
+            set_motors_pwm(ctrl.pwm_data);
             break;
-        case controller_disabled:
-            self->pwm_data = turn_motors_off();
-            init_setpoints(self->filter_data.imu_f_data.yaw);
-            init_pid_attitude_heading_controller((float)(tick_time * 0.001f));
-            ctrl_state = safe_start;
-            break;
+
         default:
+            ctrl.pwm_data = turn_motors_off();
+            ctrl.ctrl_state = controller_disabled;
             break;
     }
-
-
-    ouptut_c = (*self);  
-    quadfs_status(ctrl_state);  
-}
-
-controller_t ctrl_output_data()
-{
-    return ouptut_c;
 }

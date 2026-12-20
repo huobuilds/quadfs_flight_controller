@@ -23,8 +23,9 @@
 #ifndef FILTER_DEF_H
 #define FILTER_DEF_H
 
-#define DEFAULT_PARAM 0.0f
-#define ALPHA 10.0f
+//find and apply your own imu mounting offset using step 2 in the readme
+#define IMU_ROLL_TILT_OFFSET  (-0.3175f)
+#define IMU_PITCH_TILT_OFFSET (-0.4663f)
 
 
 

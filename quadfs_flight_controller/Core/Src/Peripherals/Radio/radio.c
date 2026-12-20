@@ -24,51 +24,64 @@
 #include "arm_math.h" // ARM::CMSIS:DSP
 #include "radio.h"
 #include <stdio.h>
+#include <string.h>
 #include "stm32f4xx_hal.h"
 #include "setpoint.h"
 
 extern UART_HandleTypeDef huart1;
+
 uint8_t ibus[radio_buffer] = {0};
-uint16_t channels[channel_on]; 
+uint16_t channels[channel_on];
+
 static DMA_HandleTypeDef *radio_hdma_rx = NULL;
 
 static uint16_t calc_checksum(const uint8_t ch_data[]);
-static void process_ibus(void);
+static uint8_t process_ibus(void);
 static void usart_radio_dma_restart(void);
 
 const uint16_t header = 32;
 
-void process_ibus(void)
+static uint8_t process_ibus(void)
 {
     uint8_t empty_buffer[radio_buffer] = {0};
-    // 32 Max iBus packet size (2 byte header, 14 channels x 2 bytes, 2 byte checksum)
-    //  TX only has 10 channels
-    uint8_t ch_data[radio_buffer] = {0};
 
-    if ((ibus[0] == header) && (ibus[1] == header * 2)) // check the header
+    // 32 Max iBus packet size (2 byte header, 14 channels x 2 bytes, 2 byte checksum)
+    // TX only has 10 channels
+    uint8_t ch_data[radio_buffer] = {0};
+    uint8_t result = 0U;
+
+    if ((ibus[0] == header) && (ibus[1] == header * 2)) // Check the header
     {
         memcpy(ch_data, ibus, sizeof(ch_data));
+
         if (calc_checksum(ch_data) == (ch_data[30] | (ch_data[31] << 8)))
         {
-            // process iBus buffer into channels
+            // Process iBus buffer into channels.
             for (uint8_t i = 2, ch = 0; ch < channel_on; i = i + 2, ch++)
             {
                 channels[ch] = ch_data[i] | (ch_data[i + 1] << 8);
             }
 
+            result = 1U;
         }
-        // reset buffer values
+
+        // Reset buffer values.
         memcpy(ibus, empty_buffer, sizeof(ibus));
         memcpy(ch_data, empty_buffer, sizeof(ch_data));
     }
+
+    return result;
 }
+
 static uint16_t calc_checksum(const uint8_t ch_data[])
 {
     uint16_t checksum = 65535;
+
     for (uint8_t i = 0; i <= 29; i++)
     {
         checksum -= ch_data[i];
     }
+
     return checksum;
 }
 
@@ -76,33 +89,37 @@ uint8_t update_channels(void)
 {
     if (radio_hdma_rx == NULL)
     {
-        return 0;
+        return 0U;
     }
 
-    if(__HAL_UART_GET_FLAG(&huart1, UART_FLAG_ORE))
+    if (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_ORE))
     {
-        HAL_UART_DMAStop(&huart1);              /* abort any stuck transfer   */
-        __HAL_UART_CLEAR_OREFLAG(&huart1);      /* release the ORE/DMA lock   */
+        HAL_UART_DMAStop(&huart1);         /* Abort any stuck transfer */
+        __HAL_UART_CLEAR_OREFLAG(&huart1); /* Release the ORE/DMA lock */
         __HAL_UART_CLEAR_IDLEFLAG(&huart1);
+
         HAL_UART_Receive_DMA(&huart1, ibus, radio_buffer);
-           /* Disable callbacks because we are polling manually */
+
+        /* Disable callbacks because we are polling manually */
         __HAL_DMA_DISABLE_IT(radio_hdma_rx, DMA_IT_HT);
         __HAL_DMA_DISABLE_IT(radio_hdma_rx, DMA_IT_TC);
-       return 0;
+
+        return 0U;
     }
 
     /* Poll DMA2 Stream2 transfer-complete flag */
     if (__HAL_DMA_GET_FLAG(radio_hdma_rx, DMA_FLAG_TCIF2_6) != RESET)
     {
         /* Process copied frame */
-        process_ibus();
-        
+        uint8_t result = process_ibus();
+
         /* Restart DMA quickly for the next frame */
         usart_radio_dma_restart();
-        return 1;
+
+        return result;
     }
 
-    return 0;
+    return 0U;
 }
 
 void usart_radio_dma_start(void)
@@ -128,7 +145,7 @@ static void usart_radio_dma_restart(void)
 
     while ((radio_hdma_rx->Instance->CR & DMA_SxCR_EN) != 0U)
     {
-        /* wait until DMA is disabled */
+        /* Wait until DMA is disabled */
     }
 
     /* Reload transfer size */

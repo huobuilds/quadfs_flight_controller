@@ -22,7 +22,9 @@
  */
 #ifndef STATUS_MONITOR_H
 #define STATUS_MONITOR_H
-#include "controller.h"
-void status_monitor_launch();
-void quadfs_status(enum control_states ctrl_state);
+
+#include <stdint.h>
+
+uint8_t status_monitor_init(void);
+
 #endif

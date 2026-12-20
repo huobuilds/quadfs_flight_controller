@@ -20,59 +20,148 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  ******************************************************************************
  */
-#include "main.h"
-#include "cmsis_os.h"
-#include "usb_device.h"
-#include <string.h>
-#include <stdio.h>
-#include "sensor.h"
-#include "imu.h"
-#include "filter.h"
-#include "status_monitor.h"
-#include "radio.h"
+
+#include <stdint.h>
 #include "quadfs_app.h"
+#include "quadfs_def.h"
+#include "quadfs_msg.h"
+#include "main.h"
+#include "FreeRTOS.h"
+#include "task.h"
+#include "usb_device.h"
 #include "motor_pwm.h"
+#include "radio.h"
+#include "sensor.h"
+#include "filter.h"
 #include "controller.h"
-#include "usbd_cdc_if.h"
 #include "telemetry.h"
-#include "i2c.h"
+#include "status_monitor.h"
 
-void init_hardware(){
+typedef enum
+{
+    APP_INIT_HARDWARE,
+    APP_INIT_SENSOR,
+    APP_INIT_FILTER,
+    APP_INIT_CONTROLLER,
+    APP_INIT_TELEMETRY,
+    APP_INIT_STATUS_MONITOR,
+    APP_START_SCHEDULER,
+    APP_FAULT
 
-  //   // turn on counter if doing  loop measurement
-  // CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-  // DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+} app_init_state_t;
 
+static void peripherals_init(void);
+static void dwt_delay_ms(uint32_t ms);
+// Public members =======================================================
 
-  MX_USB_DEVICE_Init();
-  init_mpu();
-  motor_init();
-  usart_radio_dma_start();
+void init_hardware(void)
+{
+    app_init_state_t state = APP_INIT_HARDWARE;
+    uint8_t motor_initialized = 0U;
 
-  HAL_Delay(200); // wait before task  startup
+    while (1)
+    {
+        switch (state)
+        {
+            case APP_INIT_HARDWARE:
+                peripherals_init();
+                motor_initialized = 1U;
+                state = APP_INIT_SENSOR;
+                break;
 
-  sensor_param_t sensor_param;
-  sensor_create(sensor_param);
+            case APP_INIT_SENSOR:
+                if (sensor_init()){
+                    state = APP_INIT_FILTER;
+                }
+                else{
+                    quadfs_msg_code(MODULE_SENSOR, MSG_ERROR, SENSOR_INIT_FAILED);
+                    state = APP_FAULT;
+                }
+                break;
 
-  filter_param_t filter_param;
-  filter_create(filter_param);
+            case APP_INIT_FILTER:
+                if (filter_init()){
+                    state = APP_INIT_CONTROLLER;
+                }
+                else{
+                    quadfs_msg_code(MODULE_FILTER, MSG_ERROR, FILTER_INIT_FAILED);
+                    state = APP_FAULT;
+                }
+                break;
 
-  controller_launch_thread(controller_create());
-  status_monitor_launch();
-  telemetry_launch_thread();
+            case APP_INIT_CONTROLLER: // freeRTOS Task 1
+                if (controller_init()){
+                    state = APP_INIT_TELEMETRY;
+                }
+                else{
+                    quadfs_msg_code(MODULE_CONTROL, MSG_ERROR, CONTROLLER_INIT_FAILED);
+                    state = APP_FAULT;
+                }
+                break;
 
-  static char startup_msg[200];
+            case APP_INIT_TELEMETRY: // freeRTOS Task 2
+                if (telemetry_init()){
+                    state = APP_INIT_STATUS_MONITOR;
+                }
+                else{
+                    quadfs_msg_code(MODULE_TELEMETRY, MSG_ERROR, TELEMETRY_INIT_FAILED);
+                    state = APP_FAULT;
+                }
+                break;
 
-  int len = snprintf(
-      startup_msg,
-      sizeof(startup_msg),
-      "QuadFS initialization complete, starting up...\r\n"
-      "Firmware: %s\r\n",
-      FIRMWARE_VERSION_STRING
-  );
+            case APP_INIT_STATUS_MONITOR: // freeRTOS Task 3
+                if (status_monitor_init()){
+                    state = APP_START_SCHEDULER;
+                }
+                else{
+                    quadfs_msg_code(MODULE_STATUS, MSG_ERROR, STATUS_INIT_FAILED);
+                    state = APP_FAULT;
+                }
+                break;
 
-  CDC_Transmit_FS((uint8_t *)startup_msg,(uint16_t)len);
+            case APP_START_SCHEDULER:
+                vTaskStartScheduler();
 
-  vTaskStartScheduler();
+                // The scheduler should not return.
+                quadfs_msg_code(MODULE_GENERAL, MSG_ERROR, SCHEDULER_START_FAILED);
+                state = APP_FAULT;
+                break;
 
+            case APP_FAULT:
+            default:
+                if (motor_initialized)
+                    turn_motors_off();
+
+                // Enable CPU cycle counter.
+                CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+                DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+
+                // Fast LED blink: 10 Hz.
+                while (1)
+                {
+                    HAL_GPIO_TogglePin(status_led_GPIO_Port, status_led_Pin);
+                    // Use DWT instead of HAL_Delay(), because FreeRTOS may mask
+                    // the TIM10 interrupt responsible for updating the HAL tick
+                    // before the scheduler starts.
+                    dwt_delay_ms(50U);
+                }
+        }
+    }
+}
+
+// Private members ======================================================
+
+static void peripherals_init(void)
+{
+    MX_USB_DEVICE_Init();
+    motor_init();
+    usart_radio_dma_start();
+    HAL_Delay(200);
+}
+
+static void dwt_delay_ms(uint32_t ms)
+{   // CPU cycle counter.
+    uint32_t start = DWT->CYCCNT;
+    uint32_t cycles = (SystemCoreClock / 1000U) * ms;
+    while ((DWT->CYCCNT - start) < cycles);
 }

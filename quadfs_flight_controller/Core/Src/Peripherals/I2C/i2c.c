@@ -26,29 +26,33 @@
 
 extern I2C_HandleTypeDef hi2c1;
 
-void config_12c1_node(uint8_t saddr, uint8_t mem_addr, uint8_t data, uint8_t data_len)
+uint8_t config_12c1_node(uint8_t saddr,uint8_t mem_addr,uint8_t data,uint8_t data_len)
 {
+    uint8_t status = HAL_I2C_Mem_Write(
+                        &hi2c1,
+                        saddr,
+                        mem_addr,
+                        I2C_MEMADD_SIZE_8BIT,
+                        &data,
+                        data_len,
+                        1);
 
-    HAL_I2C_Mem_Write(&hi2c1,
-                             saddr,
-                             mem_addr,
-                             I2C_MEMADD_SIZE_8BIT,
-                             &data,
-                             data_len,
-                             1);//short timeout under our 3ms loop, else might hold up the control loop
+    return (HAL_OK == status);
 }
 
-
-uint8_t i2c1_read(uint8_t saddr, uint8_t maddr, uint8_t data_len, uint8_t *buffer)
+uint8_t i2c1_read(uint8_t saddr,
+                  uint8_t maddr,
+                  uint8_t data_len,
+                  uint8_t *buffer)
 {
-
-    uint8_t status = HAL_I2C_Mem_Read(&hi2c1,
+    uint8_t status = HAL_I2C_Mem_Read(
+                        &hi2c1,
                         saddr,
                         maddr,
                         I2C_MEMADD_SIZE_8BIT,
                         buffer,
                         data_len,
-                        1);//short timeout under our 3ms loop, else might hold up the control loop
+                        1);
 
     return (HAL_OK == status);
 }
