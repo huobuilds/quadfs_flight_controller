@@ -130,7 +130,7 @@ static iekf_t iekf_data;
 #define IEKF_GYRO_VAR 0.0004f 
 #define IEKF_P0 4.0e-9f       /* initial attitude is known from acc/mag */
 
-// all mag contributions are disabled in the algorithm,
+// assumes no magnetometer is available
 // so this mag variance value is to keep the matrice valid
 #define IEKF_MAG_VAR 1.0f
 
@@ -273,8 +273,6 @@ static void init_IMU_EKF(float q0i, float q1i, float q2i, float q3i)
     Rval[7] = IEKF_ACC_VAR;
     Rval[14] = IEKF_ACC_VAR;
 
-    // all mag contributions are disabled in the algorithm,
-    // so these mag variance values are to keep the matrice valid
     Rval[21] = IEKF_MAG_VAR;
     Rval[28] = IEKF_MAG_VAR;
     Rval[35] = IEKF_MAG_VAR;
@@ -307,7 +305,6 @@ static void IMU_EKF(float magX, float magY, float magZ,
                     float accX, float accY, float accZ,
                     float gyroX, float gyroY, float gyroZ, float dt)
 {
-    /* C6: this conversion was named to_deg but held the to-radians value */
     float gx = gyroX * TO_RAD;
     float gy = gyroY * TO_RAD;
     float gz = gyroZ * TO_RAD;
@@ -375,10 +372,9 @@ static void IMU_EKF(float magX, float magY, float magZ,
     {
         Hval[i] = Rgval[i];
 
-        // do not use mag,
-        // yaw influences roll and pitch angles,
-        // and we do yaw rate control not yaw angle hold
-        // disable mag correction
+        // if no magnetometer is available; disable magnetic correction
+        // to prevent invalid measurements from corrupting roll and pitch.
+        // Gyroscope-based yaw rate control requires no absolute heading reference.
         Hval[9 + i] = 0;
 
         //Hval[9 + i] = Rmval[i];
@@ -406,10 +402,9 @@ static void IMU_EKF(float magX, float magY, float magZ,
     yval[1] = acc_valid ? (accY / accNorm) : 0.0f;
     yval[2] = acc_valid ? (accZ / accNorm) : 0.0f;
 
-    // do not use mag,
-    // yaw influences roll and pitch angles,
-    // and we do yaw rate control not yaw angle hold
-    // disable mag correction
+    // if no magnetometer is available; disable magnetic correction
+    // to prevent invalid measurements from corrupting roll and pitch.
+    // Gyroscope-based yaw rate control requires no absolute heading reference.
     yval[3] = 0.0f;
     yval[4] = 0.0f;
     yval[5] = 0.0f;
@@ -426,10 +421,9 @@ static void IMU_EKF(float magX, float magY, float magZ,
     yhatval[1] = Rgvval[1];
     yhatval[2] = Rgvval[2];
 
-    // do not use mag,
-    // yaw influences roll and pitch angles,
-    // and we do yaw rate control not yaw angle hold
-    // disable mag correction
+    // if no magnetometer is available; disable magnetic correction
+    // to prevent invalid measurements from corrupting roll and pitch.
+    // Gyroscope-based yaw rate control requires no absolute heading reference.
     yhatval[3] = 0.0f;
     yhatval[4] = 0.0f;
     yhatval[5] = 0.0f;
@@ -441,7 +435,7 @@ static void IMU_EKF(float magX, float magY, float magZ,
     /* orientation deviation */
     status = arm_mat_sub_f32(&yekf, &yhat, &Er);
 
-    if (!acc_valid) /* C9: zero the innovation of any invalid sensor */
+    if (!acc_valid)
     {
         Erval[0] = 0.0f;
         Erval[1] = 0.0f;
@@ -455,10 +449,9 @@ static void IMU_EKF(float magX, float magY, float magZ,
         Erval[5] = 0.0f;
     }
 
-    // do not use mag,
-    // yaw influences roll and pitch angles,
-    // and we do yaw rate control not yaw angle hold
-    // disable mag correction
+    // if no magnetometer is available; disable magnetic correction
+    // to prevent invalid measurements from corrupting roll and pitch.
+    // Gyroscope-based yaw rate control requires no absolute heading reference.
     Erval[3] = 0.0f;
     Erval[4] = 0.0f;
     Erval[5] = 0.0f;
