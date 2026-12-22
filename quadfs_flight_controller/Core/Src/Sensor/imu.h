@@ -22,7 +22,7 @@
  */
 #ifndef IMU_H
 #define IMU_H
-#include <stdbool.h>
+
 #include <stdint.h>
 
 #define PWR_MGMT_1 0x6B		  // Power Management. Typical values:0x00(run mode)
@@ -125,6 +125,6 @@ typedef struct imu
 #define ACC_X_SCALE_G   0.9966f
 // Note: calc. offset and scale for any new accelerometer sensor
 
-uint8_t init_mpu(void);
-imu_t update_mpu_imu();
+uint8_t imu_init(void);
+imu_t imu_update();
 #endif 

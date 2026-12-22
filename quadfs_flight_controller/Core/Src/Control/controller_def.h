@@ -23,10 +23,6 @@
 #ifndef CONTROLLER_DEF_H
 #define CONTROLLER_DEF_H
 
-#define DEFAULT_PARAM 0.0f
-#define	POS_GAIN  10.0f
-#define	VEL_GAIN  10.0f
-
 
 
 #endif // CONTROLLER_DEFS_H

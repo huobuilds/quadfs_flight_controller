@@ -23,22 +23,18 @@
 #ifndef QUADFS_DEF_H
 #define QUADFS_DEF_H
 
+#include <stdint.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "queue.h"
 #include "semphr.h"
 #include "stm32f4xx_hal.h"
-#include <stdint.h>
-#include "queue.h"
 
 #define CONTROLLER_PRIORITY 3
-#define FILTER_PRIORITY 3
-#define SENSOR_PRIORITY 3
 #define TELEMETRY_PRIORITY 2
 #define MONITOR_PRIORITY 1
 
-#define STACK_SIZE 128 * 8
-#define QUEUE_LENGTH 5
-
+#define MOTOR_NO 4
 //#define USE_MAGNETOMETER
 
 //ticks 1 tick -> 1ms, 3ticks -> 3ms -> 333Hz  loop freq
@@ -52,7 +48,7 @@
 #define M_PI 3.14159265358979323846f
 #endif
 
-#define  FIRMWARE_VERSION_STRING "QuadFS v1.2.0"
+#define  FIRMWARE_VERSION_STRING "QuadFS v1.2.1"
 
 #define DRONE_ID 0x01U
 

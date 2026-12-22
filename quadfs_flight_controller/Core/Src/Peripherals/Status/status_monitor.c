@@ -37,12 +37,11 @@ static void status_monitor(void *arg);
 
 uint8_t status_monitor_init(void)
 {
-    if (Status_indicator_Handle != NULL)
-        return 1U;
+    if (Status_indicator_Handle != NULL) return 1U;
 
     return xTaskCreate(status_monitor, "Status indicator Activity Task",
                        configMINIMAL_STACK_SIZE * 4,
-                       NULL, MONITOR_PRIORITY, &Status_indicator_Handle) == pdPASS ? 1U : 0U;
+                       NULL, MONITOR_PRIORITY, &Status_indicator_Handle) == pdPASS;
 }
 
 // Private members =======================================================
@@ -60,7 +59,7 @@ static void status_monitor(void *arg)
     {
         uint32_t now = HAL_GetTick();
 
-        if (ctrl_output_data(&ctrl_data) &&
+        if (controller_output_data(&ctrl_data) &&
             ctrl_data.ctrl_state == controller_enabled)
         {
             // Armed.

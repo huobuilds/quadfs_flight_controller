@@ -30,19 +30,21 @@ static filter_t fltr;
 
 uint8_t filter_init(void)
 {
-    fltr.imu_data = sensor_update().imu_data;
-    return iekf_init(fltr.imu_data);
+    return iekf_init(sensor_update().imu_data);
 }
 
-filter_t filter_update(void)
+filter_t filter_update(sensor_t sensor_data)
 {
-    fltr.imu_data = sensor_update().imu_data;
+    iekf_t ekf = iekf_orientation_estimation(sample_time_ms, sensor_data.imu_data);
 
-    fltr.imu_f_data = iekf_orientation_estimation(sample_time_ms, fltr.imu_data);
-
-    fltr.imu_f_data.roll -= IMU_ROLL_TILT_OFFSET;
-    fltr.imu_f_data.pitch = -fltr.imu_f_data.pitch - IMU_PITCH_TILT_OFFSET;
+    fltr.roll = ekf.roll - IMU_ROLL_TILT_OFFSET;
+    fltr.pitch = -ekf.pitch - IMU_PITCH_TILT_OFFSET;
     //yaw control is done  using yaw rate from gyro
 
+    return fltr;
+}
+
+filter_t filter_get_data(void)
+{
     return fltr;
 }

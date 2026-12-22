@@ -27,18 +27,21 @@
 #include <stdbool.h>
 #include "quadfs_def.h"
 #include "filter.h"
-#include "motor_pwm.h"
+#include "motor.h"
 #include "setpoint.h"
+#include "pid_controller.h"
 
 typedef struct controller
 {
     enum control_states ctrl_state;
-    pwm_t pwm_data;
+    motor_t motor_data[MOTOR_NO];
     setpoint_t setpoint_data;
+    sensor_t sensor_data;
     filter_t filter_data;
+    pid_data_t pwm_out;
 } controller_t;
 
 uint8_t controller_init(void);
-uint8_t ctrl_output_data(controller_t *output);
+uint8_t controller_output_data(controller_t *output);
 
 #endif // CONTROLLER_H

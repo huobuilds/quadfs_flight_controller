@@ -21,13 +21,10 @@
  ******************************************************************************
  */
 #include <stdio.h>
-#include <string.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <stdbool.h>
 #include "complementary_filter.h"
 #include <math.h>
-#include "stm32f4xx_hal.h"
 
 #define M_PI 3.14159265358979323846 /* pi */
 

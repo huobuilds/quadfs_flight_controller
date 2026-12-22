@@ -31,21 +31,15 @@
 #include "iekf.h"
 #include "complementary_filter.h"
 
-typedef struct filter_parameter
-{
-    float gain;
-} filter_param_t;
-
 typedef struct filter
 {
-    iekf_t imu_f_data;
-    imu_t imu_data;
-    compf_t compf_data;
-    filter_param_t filter_param;
+    float roll;
+    float pitch;
+    float yaw;
 } filter_t;
 
 uint8_t filter_init(void);
-filter_t filter_update(void);
-
+filter_t filter_update(sensor_t sensor_data);
+filter_t filter_get_data(void);
 
 #endif // FILTER_H

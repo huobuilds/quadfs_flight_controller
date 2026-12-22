@@ -28,11 +28,17 @@ static sensor_t sensor;
 
 uint8_t sensor_init(void)
 {
-    return init_mpu();
+    return imu_init();
 }
 
 sensor_t sensor_update(void)
 {
-    sensor.imu_data = update_mpu_imu();
+    sensor.imu_data = imu_update();
     return sensor;
 }
+
+sensor_t sensor_get_data(void)
+{
+    return sensor;
+}
+

@@ -23,6 +23,8 @@
 #ifndef SETPOINT_H
 #define SETPOINT_H
 
+#include <stdint.h>
+
 #define CH_ROL (0)
 #define CH_PIT (1)
 #define CH_THR (2)
@@ -42,6 +44,6 @@ typedef struct setpoint
     float throttle_z;
 } setpoint_t;
 
-void init_setpoints(double yaw_z);
-setpoint_t update_setpoints(double gyro_z,double yaw_z,uint8_t tick_time);
+void setpoints_init(double yaw_z);
+setpoint_t setpoints_update(double yaw_z, uint8_t tick_time);
 #endif

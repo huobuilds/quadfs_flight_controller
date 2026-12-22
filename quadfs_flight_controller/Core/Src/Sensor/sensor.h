@@ -23,32 +23,16 @@
 #ifndef SENSOR_H
 #define SENSOR_H
 
-#include <stdbool.h>
-#include <stdint.h>
-
 #include "imu.h"
 
-typedef struct pos
-{
-    float pos_x;
-    float pos_y;
-    float pos_z;
-} pos_t;
-
-typedef struct sensor_parameter
-{
-    float alpha;
-} sensor_param_t;
 
 typedef struct sensor
 {
     imu_t imu_data;
-    pos_t pos_data;
-    float vbatt;
-    sensor_param_t sensor_param;
 } sensor_t;
 
 uint8_t sensor_init(void);
 sensor_t sensor_update(void);
+sensor_t sensor_get_data(void);
 
 #endif // SENSOR_H

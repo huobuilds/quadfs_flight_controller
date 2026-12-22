@@ -26,7 +26,14 @@
 #include "imu.h"
 #include "setpoint.h"
 #include "filter.h"
-#include "motor_pwm.h"
+
+typedef struct pwm
+{
+    uint16_t pwm1;
+    uint16_t pwm2;
+    uint16_t pwm3;
+    uint16_t pwm4;
+} pid_data_t;
 
 #define arm_len_C45 0.1167f // perpendicular len, arm_len_C45 = arm length*cos(45) [m], 330 mm  diameter frame, arm length = 0.33/2 m
 #define mass   0.8f // platform weight [kg] 
@@ -37,7 +44,7 @@
 #define K_M 8.43E-10f //  moment constant b -> M=b*w^2; moment
 //kf/km = 75.32 
 
-void init_pid_attitude_heading_controller(const float dt);
-pwm_t pid_attitude_heading_controller(const imu_t imu,const setpoint_t setpoint, const filter_t actual);
+void pid_attitude_heading_controller_init(const float dt);
+pid_data_t pid_attitude_heading_controller_update(const imu_t imu,const setpoint_t setpoint, const filter_t actual);
 
 #endif /* PID_CONTROLLER_H_ */

@@ -198,6 +198,10 @@ iekf_t iekf_orientation_estimation(float sample_time_ms, const imu_t imu_data)
     return iekf_data;
 }
 
+iekf_t iekf_get_data(void)
+{
+    return iekf_data;
+}
 // Private members =======================================================
 
 static void orientation_estimation(float sample_time_ms, const imu_t imu_data)

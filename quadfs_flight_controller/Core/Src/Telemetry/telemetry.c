@@ -23,8 +23,10 @@
 
 #include <stdio.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "queue.h"
 #include "telemetry.h"
 #include "telemetry_def.h"
 #include "controller.h"
@@ -32,50 +34,58 @@
 #include "usbd_cdc_if.h"
 #include "quadfs_msg.h"
 
-static void print_startup_msg(void);
-
 extern USBD_HandleTypeDef hUsbDeviceFS;
 
-static controller_t tel;
 TaskHandle_t telemetry_run_Handle = NULL;
 
-static const tx_t output_ctrl[] = {
-    {&tel.filter_data.imu_f_data.roll,  "roll"},
-    {&tel.filter_data.imu_f_data.pitch, "pitch"},
-    {&tel.filter_data.imu_f_data.yaw,   "yaw"},
-    {&tel.filter_data.imu_data.gyroXn, "gyroXn"},
-    {&tel.filter_data.imu_data.gyroYn, "gyroYn"},
-    {&tel.filter_data.imu_data.accZn,  "accZn"},
+static controller_t tel;
+static const uint8_t tick_time = 10U; // 10 ms, 100 Hz update frequency.
 
-    {&tel.pwm_data.pwm1, "pwm1"},
-    {&tel.pwm_data.pwm2, "pwm2"},
-    {&tel.pwm_data.pwm3, "pwm3"},
-    {&tel.pwm_data.pwm4, "pwm4"},
+// Telemetry data registration.
+static const tx_t output_ctrl[] =
+{
+    {&tel.filter_data.roll,            "roll",   TX_FLOAT},
+    {&tel.filter_data.pitch,           "pitch",  TX_FLOAT},
+    {&tel.filter_data.yaw,             "yaw",    TX_FLOAT},
+    {&tel.sensor_data.imu_data.gyroXn,  "gyro_x", TX_FLOAT},
+    {&tel.sensor_data.imu_data.gyroYn,  "gyro_y", TX_FLOAT},
+    {&tel.sensor_data.imu_data.accZn,   "acc_z",  TX_FLOAT},
 
-    {&tel.filter_data.imu_data.accXn,  "accXn"},
-    {&tel.filter_data.imu_data.accYn,  "accYn"},
-    {&tel.filter_data.imu_data.gyroZn, "gyroZn"},
-    {&tel.filter_data.imu_data.magXn,  "magXn"},
-    {&tel.filter_data.imu_data.magYn,  "magYn"},
-    {&tel.filter_data.imu_data.magZn,  "magZn"},
+    {&tel.motor_data[0].pwm,           "pwm1",   TX_UINT16},
+    {&tel.motor_data[1].pwm,           "pwm2",   TX_UINT16},
+    {&tel.motor_data[2].pwm,           "pwm3",   TX_UINT16},
+    {&tel.motor_data[3].pwm,           "pwm4",   TX_UINT16},
+
+    {&tel.sensor_data.imu_data.accXn,   "acc_x",  TX_FLOAT},
+    {&tel.sensor_data.imu_data.accYn,   "acc_y",  TX_FLOAT},
+    {&tel.sensor_data.imu_data.gyroZn,  "gyro_z", TX_FLOAT},
+    {&tel.sensor_data.imu_data.magXn,   "mag_x",  TX_FLOAT},
+    {&tel.sensor_data.imu_data.magYn,   "mag_y",  TX_FLOAT},
+    {&tel.sensor_data.imu_data.magZn,   "mag_z",  TX_FLOAT}
 };
 
-static const size_t output_ctrl_n =
-    sizeof(output_ctrl) / sizeof(output_ctrl[0]);
+static const size_t output_ctrl_n = sizeof(output_ctrl) / sizeof(output_ctrl[0]);
 
+// Private function prototypes.
 static void telemetry_run(void *arg);
 static void telemetry_update(const tx_t output[], size_t output_len);
+static void print_startup_msg(void);
+
 
 // Public members ========================================================
 
 uint8_t telemetry_init(void)
 {
-    if (telemetry_run_Handle != NULL) return 1U;
+    if (telemetry_run_Handle != NULL)
+    {
+        return 1U;
+    }
 
     return xTaskCreate(telemetry_run, "Telemetry Activity Task",
                        configMINIMAL_STACK_SIZE * 8,
                        NULL, TELEMETRY_PRIORITY, &telemetry_run_Handle) == pdPASS;
 }
+
 
 // Private members =======================================================
 
@@ -89,12 +99,15 @@ static void telemetry_run(void *arg)
 
     while (true)
     {
-        if (ctrl_output_data(&tel))
-           telemetry_update(output_ctrl, output_ctrl_n);
+        if (controller_output_data(&tel))
+        {
+            telemetry_update(output_ctrl, output_ctrl_n);
+        }
 
-        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(10));
+        vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(tick_time));
     }
 }
+
 
 static void telemetry_update(const tx_t output[], size_t output_len)
 {
@@ -102,13 +115,13 @@ static void telemetry_update(const tx_t output[], size_t output_len)
     static bool header_sent = false;
     int pos = 0;
 
-    USBD_CDC_HandleTypeDef *hcdc =
-        (USBD_CDC_HandleTypeDef *)hUsbDeviceFS.pClassData;
+    USBD_CDC_HandleTypeDef *hcdc = (USBD_CDC_HandleTypeDef *)hUsbDeviceFS.pClassData;
 
+    // Skip transmission if USB is unconfigured or busy.
     if (output_len == 0 ||
         hcdc == NULL ||
         hUsbDeviceFS.dev_state != USBD_STATE_CONFIGURED ||
-        hcdc->TxState != 0U) // Skip the row until USB is configured and or the previous transfer ends.
+        hcdc->TxState != 0U)
     {
         return;
     }
@@ -118,34 +131,61 @@ static void telemetry_update(const tx_t output[], size_t output_len)
         int remaining = (int)sizeof(msg) - pos;
         int len;
 
-        if (!header_sent){
-             len = snprintf(msg + pos, remaining,
-                           "%s,", output[i].id);
+        if (!header_sent)
+        {
+            // %s expects a pointer to a null-terminated string.
+            len = snprintf(msg + pos, remaining, "%s,", output[i].id);
         }
-        else{
-            len = snprintf(msg + pos, remaining,
-                           "%.4f,",*output[i].data);
-        } 
+        else
+        {
+            // Cast and dereference the data pointer according to its type.
+            switch (output[i].type)
+            {
+                case TX_FLOAT:
+                    len = snprintf(msg + pos, remaining, "%.4f,", *(const float *)output[i].data);
+                    break;
 
-        if (len < 0 || len >= remaining) return;
+                case TX_UINT16:
+                    len = snprintf(msg + pos, remaining, "%u,", (unsigned int)*(const uint16_t *)output[i].data);
+                    break;
+
+                case TX_INT16:
+                    len = snprintf(msg + pos, remaining, "%d,", (int)*(const int16_t *)output[i].data);
+                    break;
+
+                default:
+                    return;
+            }
+        }
+
+        // Abort on formatting error or insufficient buffer space.
+        if (len < 0 || len >= remaining)
+        {
+            return;
+        }
 
         pos += len;
     }
 
+    // Ensure sufficient space for CR, LF and null terminator.
     if (pos >= (int)sizeof(msg) - 1)
     {
-        int len = snprintf(msg, sizeof(msg),"ERROR: Telemetry buffer full\r\n");
+        int len = snprintf(msg, sizeof(msg), "ERROR: Telemetry buffer full\r\n");
         CDC_Transmit_FS((uint8_t *)msg, (uint16_t)len);
         return;
     }
 
+    // Replace the trailing comma with CRLF.
     msg[pos - 1] = '\r';
     msg[pos++] = '\n';
     msg[pos] = '\0';
 
     if (CDC_Transmit_FS((uint8_t *)msg, (uint16_t)pos) == USBD_OK)
+    {
         header_sent = true;
+    }
 }
+
 
 static void print_startup_msg(void)
 {
@@ -162,30 +202,31 @@ static void print_startup_msg(void)
     vTaskDelay(pdMS_TO_TICKS(10U));
 
     // Wait for the first available controller snapshot.
-    if (xQueuePeek(controller_telemetry_q, &ctrl,
-                pdMS_TO_TICKS(100U)) != pdPASS)
+    if (xQueuePeek(controller_telemetry_q, &ctrl, pdMS_TO_TICKS(100U)) != pdPASS)
+    {
         return;
+    }
 
     // Current PWM values.
-    quadfs_msg_16(MODULE_CONTROL, PWM1_ID, (int32_t)ctrl.pwm_data.pwm1);
+    quadfs_msg_16(MODULE_CONTROL, PWM1_ID, (int32_t)ctrl.motor_data[0].pwm);
     vTaskDelay(pdMS_TO_TICKS(10U));
 
-    quadfs_msg_16(MODULE_CONTROL, PWM2_ID, (int32_t)ctrl.pwm_data.pwm2);
+    quadfs_msg_16(MODULE_CONTROL, PWM2_ID, (int32_t)ctrl.motor_data[1].pwm);
     vTaskDelay(pdMS_TO_TICKS(10U));
 
-    quadfs_msg_16(MODULE_CONTROL, PWM3_ID, (int32_t)ctrl.pwm_data.pwm3);
+    quadfs_msg_16(MODULE_CONTROL, PWM3_ID, (int32_t)ctrl.motor_data[2].pwm);
     vTaskDelay(pdMS_TO_TICKS(10U));
 
-    quadfs_msg_16(MODULE_CONTROL, PWM4_ID, (int32_t)ctrl.pwm_data.pwm4);
+    quadfs_msg_16(MODULE_CONTROL, PWM4_ID, (int32_t)ctrl.motor_data[3].pwm);
     vTaskDelay(pdMS_TO_TICKS(10U));
 
     // Current orientation angles.
-    quadfs_msg_16(MODULE_FILTER, ROLL_ID, (int32_t)(ctrl.filter_data.imu_f_data.roll * ANGLE_SCALE));
+    quadfs_msg_16(MODULE_FILTER, ROLL_ID, (int32_t)(ctrl.filter_data.roll * ANGLE_SCALE));
     vTaskDelay(pdMS_TO_TICKS(10U));
 
-    quadfs_msg_16(MODULE_FILTER, PITCH_ID, (int32_t)(ctrl.filter_data.imu_f_data.pitch * ANGLE_SCALE));
+    quadfs_msg_16(MODULE_FILTER, PITCH_ID, (int32_t)(ctrl.filter_data.pitch * ANGLE_SCALE));
     vTaskDelay(pdMS_TO_TICKS(10U));
 
-    quadfs_msg_16(MODULE_FILTER, YAW_ID, (int32_t)(ctrl.filter_data.imu_f_data.yaw * ANGLE_SCALE));
+    quadfs_msg_16(MODULE_FILTER, YAW_ID, (int32_t)(ctrl.filter_data.yaw * ANGLE_SCALE));
     vTaskDelay(pdMS_TO_TICKS(10U));
 }

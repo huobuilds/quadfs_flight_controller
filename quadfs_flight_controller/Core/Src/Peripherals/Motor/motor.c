@@ -20,15 +20,15 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  ******************************************************************************
  */
-#include "motor_pwm.h"
+#include "motor.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include "quadfs_def.h"
 #include "main.h"
 
 static uint16_t clamp_pwm_values(uint16_t value);
 extern TIM_HandleTypeDef htim1;
 extern TIM_HandleTypeDef htim2;
+static motor_t motor[MOTOR_NO];
 
 void motor_init(void)
 {
@@ -51,7 +51,7 @@ void motor_init(void)
      */
     __HAL_TIM_MOE_ENABLE(&htim1);
 
-    turn_motors_off();
+    motor_turn_motors_off();
 }
 
 static uint16_t clamp_pwm_values(uint16_t value)
@@ -69,42 +69,27 @@ static uint16_t clamp_pwm_values(uint16_t value)
     return value;
 }
 
-void set_motors_pwm(pwm_t pwm)
+void motor_set_motors_pwm(uint16_t pwm1, uint16_t pwm2,uint16_t pwm3,uint16_t pwm4)
 {
-    uint16_t m1 = clamp_pwm_values((uint16_t)pwm.pwm1);
-    uint16_t m2 = clamp_pwm_values((uint16_t)pwm.pwm2);
-    uint16_t m3 = clamp_pwm_values((uint16_t)pwm.pwm3);
-    uint16_t m4 = clamp_pwm_values((uint16_t)pwm.pwm4);
+    motor[0].pwm = clamp_pwm_values(pwm1);
+    motor[1].pwm = clamp_pwm_values(pwm2);
+    motor[2].pwm = clamp_pwm_values(pwm3);
+    motor[3].pwm = clamp_pwm_values(pwm4);
 
-    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, m1); /* PA1 Motor 1 */
-    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, m2); /* PA0 Motor 2 */
+    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, motor[0].pwm); /* PA1 Motor 1 */
+    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, motor[1].pwm); /* PA0 Motor 2 */
 
-   
-    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, m3); /* PA9 Motor 3 */
-    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, m4); /* PA8 Motor 4 */
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, motor[2].pwm); /* PA9 Motor 3 */
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, motor[3].pwm); /* PA8 Motor 4 */
 }
 
-pwm_t turn_motors_off(void)
+void motor_turn_motors_off(void)
 {
-    pwm_t pwm;
-
-    pwm.pwm1 = 2000; // M1
-    pwm.pwm2 = 2000; // M2
-    pwm.pwm3 = 2000; // M3
-    pwm.pwm4 = 2000; // M4
-
-    
-    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_2, (uint16_t)pwm.pwm1); /* PA1 Motor 1 */
-    __HAL_TIM_SET_COMPARE(&htim2, TIM_CHANNEL_1, (uint16_t)pwm.pwm2); /* PA0 Motor 2 */
-
-   
-    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_2, (uint16_t)pwm.pwm3); /* PA9 Motor 3 */
-     __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, (uint16_t)pwm.pwm4); /* PA8 Motor 4 */
-    return pwm;
+    motor_set_motors_pwm(2000,2000,2000,2000);
 }
 
 
-uint16_t radio_to_pwm(uint16_t radio_val)
+uint16_t motor_radio_to_pwm(uint16_t radio_val)
 {
     if (radio_val < RADIO_MIN) radio_val = RADIO_MIN;
     if (radio_val > RADIO_MAX) radio_val = RADIO_MAX;
@@ -114,7 +99,7 @@ uint16_t radio_to_pwm(uint16_t radio_val)
            (RADIO_MAX - RADIO_MIN);
 }
 
-void esc_calibrate_all(void)
+void motor_esc_calibrate_all(void)
 {
     HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
     HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
@@ -128,16 +113,8 @@ void esc_calibrate_all(void)
         */
     __HAL_TIM_MOE_ENABLE(&htim1);
 
-
-    pwm_t pwm_data;
-
     // 1. Send maximum throttle before powering ESCs
-
-    pwm_data.pwm1 =  4000;
-    pwm_data.pwm2 =  pwm_data.pwm1;
-    pwm_data.pwm3 =  pwm_data.pwm1;
-    pwm_data.pwm4 =  pwm_data.pwm1;
-    set_motors_pwm(pwm_data);
+    motor_set_motors_pwm(4000,4000,4000,4000);
 
     HAL_Delay(5000);
 
@@ -151,17 +128,22 @@ void esc_calibrate_all(void)
     HAL_Delay(5000);
 
     // 2. Send minimum throttle
-    pwm_data.pwm1 =  2000;
-    pwm_data.pwm2 =  pwm_data.pwm1;
-    pwm_data.pwm3 =  pwm_data.pwm1;
-    pwm_data.pwm4 =  pwm_data.pwm1;
-    set_motors_pwm(pwm_data);
+    motor_set_motors_pwm(2000,2000,2000,2000);
 
     // Wait for confirmation beeps
     HAL_Delay(5000);
     // LED OFF
     HAL_GPIO_WritePin(status_led_GPIO_Port, GPIO_PIN_5, GPIO_PIN_RESET);
+}
 
-    // 3. Keep ESCs at minimum
-    set_motors_pwm(pwm_data);
+uint8_t motor_get_data(uint8_t index, motor_t *output)
+{
+    if (index >= MOTOR_NO || output == NULL)
+    {
+        return 0U;
+    }
+
+    *output = motor[index];
+
+    return 1U;
 }
