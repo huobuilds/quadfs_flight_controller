@@ -2,29 +2,27 @@
 
 ## Overview
 
-QuadFS is an educational open drone flight controller built from the ground up in embedded C on an STM32 microcontroller.
+QuadFS is an open-source, educational drone flight controller built from the ground up in embedded C on an STM32 microcontroller.
 
-Every stage of the system is documented and explained so developers can understand how a complete flight controller works, from raw sensor data to stable flight.
+Every stage of development is documented and explained through the source code, technical documentation and [YouTube video series](https://www.youtube.com/@huobuilds), helping developers understand how a complete flight controller works, from raw sensor data to stable flight.
 
 <p align="center">
-  <img src="quadfs_flight_controller/assets/quadfs-hover.gif" width="50%">
+  <img src="quadfs_flight_controller/assets/quadfs_architecture.webp"
+       alt="QuadFS Firmware Architecture" width="70%">
 </p>
 
-## Flight Control Pipeline
+## Key Features
 
-QuadFS implements the complete flight control pipeline:
-
-- IMU communication over 400 kHz I²C
-- Support for the MPU6050, MPU6500, and MPU9250
+- EKF-based sensor fusion and orientation estimation
+- 2-DOF PID control with a 3 ms control loop
+- Real-time task scheduling using FreeRTOS
 - Sensor calibration and filtering
-- EKF based sensor fusion
-- Roll, pitch, and yaw attitude estimation
-- FlySky iBUS radio input using USART and DMA
-- 2-DOF PID control running on a 3 ms control loop
 - Motor mixing
-- 400 Hz PWM output to the ESCs and motors
-- Real time task management using FreeRTOS
-- Telemetry, debugging, testing, and flight tuning
+- FlySky iBUS radio input using USART and DMA
+- 400 Hz PWM output to the ESCs
+- USB telemetry and startup diagnostics
+- Support for the MPU6050, MPU6500, and MPU9250
+- IMU communication over 400 kHz I²C
 
 ## Resources
 
