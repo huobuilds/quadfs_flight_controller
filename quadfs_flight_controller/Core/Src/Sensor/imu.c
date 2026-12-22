@@ -23,9 +23,9 @@
 
 #include "imu.h"
 #include "i2c.h"
-#include "quadfs_def.h"
 #include "stm32f4xx_hal.h"
 #include "median_filter.h"
+#include "quadfs_def.h"
 
 static imu_t imu_data;
 
@@ -45,8 +45,8 @@ static uint8_t rate_buf_idx = 0U;
 
 // Private function declarations =========================================
 
-static uint8_t init_acc_gyro(void);
-static uint8_t init_magnetometer(void);
+static uint8_t acc_gyro_init(void);
+static uint8_t magnetometer_init(void);
 static uint8_t gyro_calib(void);
 
 static uint8_t read_accelerometer(void);
@@ -59,12 +59,12 @@ static float convert_MAG_ASA_(int16_t ASA_);
 
 // Public members ========================================================
 
-uint8_t init_mpu(void)
+uint8_t imu_init(void)
 {
-    return init_acc_gyro() && init_magnetometer() && gyro_calib();
+    return acc_gyro_init() && magnetometer_init() && gyro_calib();
 }
 
-imu_t update_mpu_imu(void)
+imu_t imu_update(void)
 {
     read_accelerometer();
     read_gyro();
@@ -75,7 +75,7 @@ imu_t update_mpu_imu(void)
 
 // Private members =======================================================
 
-static uint8_t init_acc_gyro(void)
+static uint8_t acc_gyro_init(void)
 {
     uint8_t retry = 0;
     uint8_t read_buffer[1];
@@ -103,7 +103,7 @@ static uint8_t init_acc_gyro(void)
            config_12c1_node(ADDRESS_AD0_LOW, SMPLRT_DIV, UPDATE_1KHZ, 1);
 }
 
-static uint8_t init_magnetometer(void)
+static uint8_t magnetometer_init(void)
 {
 #if defined(USE_MAGNETOMETER)
 
@@ -299,8 +299,6 @@ static uint8_t read_gyro(void)
         imu_data.gyroXnf =  median_filter(roll_rate_buffer);
         imu_data.gyroYnf = -median_filter(pitch_rate_buffer); // sign flipped for pid use
         imu_data.gyroZnf = -median_filter(yaw_rate_buffer); // sign flipped for pid use
-
-        // Pitch and yaw signs flipped for PID use.
 
         return 1U;
     }

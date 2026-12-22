@@ -26,7 +26,6 @@
 
 #include  "stm32f411xe.h"                  // Device header
 #include "arm_math.h"                   // ARM::CMSIS:DSP
-#include <stdlib.h>
 #include "imu.h"
 
 typedef struct iekf
@@ -34,12 +33,11 @@ typedef struct iekf
     float roll;
     float pitch;
     float yaw;
-
 } iekf_t;
 
 uint8_t iekf_init(const imu_t imu_data);
 
 iekf_t iekf_orientation_estimation(float sample_time_ms, const imu_t imu_data);
-
+iekf_t iekf_get_data(void);
 
 #endif /* IEKF_H_ */

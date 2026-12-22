@@ -1,3 +1,11 @@
+
+Firmware version string: "QuadFS v1.2.1"
+Date: 22-12-2026
+- Decoupled sensor acquisition from filtering.
+- Added support for multiple telemetry data types.
+- Improved module interfaces, encapsulation and code structure.
+- Reduced controller data structure size.
+
 Firmware version string: "QuadFS v1.2.0"
 Date: 20-12-2026
 - Refactored initialization with state machine and error handling.

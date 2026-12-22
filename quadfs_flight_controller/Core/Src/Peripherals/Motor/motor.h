@@ -20,22 +20,19 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  ******************************************************************************
  */
-#ifndef MOTOR_PWM_H
-#define MOTOR_PWM_H
-#include <stdlib.h>
-#include <math.h>
+#ifndef MOTOR_H
+#define MOTOR_H
 #include <stdint.h>
 
-typedef struct pwm
+typedef struct motor
 {
-	float pwm1;
-	float pwm2;
-    float pwm3;
-    float pwm4;
-} pwm_t;
+    uint16_t pwm;
+} motor_t;
+
 void motor_init(void);
-void set_motors_pwm(pwm_t pwm);
-pwm_t turn_motors_off(void);
-uint16_t radio_to_pwm(uint16_t radio_val);
-void esc_calibrate_all(void);
+void motor_set_motors_pwm(uint16_t pwm1, uint16_t pwm2,uint16_t pwm3, uint16_t pwm4);
+void motor_turn_motors_off(void);
+uint16_t motor_radio_to_pwm(uint16_t radio_val);
+void motor_esc_calibrate_all(void);
+uint8_t motor_get_data(uint8_t index, motor_t *output);
 #endif

@@ -24,7 +24,6 @@
 #include "controller.h"
 #include "task.h"
 #include "queue.h"
-#include "pid_controller.h"
 #include "radio.h"
 #include <stdbool.h>
 
@@ -37,15 +36,15 @@ TaskHandle_t controller_run_Handle = NULL;
 static void controller_run(void *arg);
 static void controller_update(void);
 static void controller_reset(float yaw);
-
+static void update_queue(void);
 // Public members ========================================================
 
 uint8_t controller_init(void)
 {
     if (controller_run_Handle != NULL)
-        return 1U;//alread initialized
+        return 1U;//already initialized
 
-    ctrl.pwm_data = turn_motors_off();
+    motor_turn_motors_off();
     ctrl.ctrl_state = controller_disabled;
 
     controller_reset(0.0f);
@@ -54,7 +53,7 @@ uint8_t controller_init(void)
         controller_telemetry_q = xQueueCreate(1, sizeof(controller_t));
 
     if (controller_telemetry_q == NULL)
-        return 0U;//queue cannot should not be null after creation
+        return 0U;//queue should not be null after creation
 
     return xTaskCreate(controller_run, "Controller Activity Task",
                        configMINIMAL_STACK_SIZE * 8,
@@ -62,7 +61,7 @@ uint8_t controller_init(void)
                        &controller_run_Handle) == pdPASS;
 }
 
-uint8_t ctrl_output_data(controller_t *output)
+uint8_t controller_output_data(controller_t *output)
 {
     if (output == NULL || controller_telemetry_q == NULL)
         return 0U;
@@ -80,21 +79,30 @@ static void controller_run(void *arg)
     while (true)
     {
         update_channels();
-        ctrl.filter_data = filter_update();
-
+        ctrl.sensor_data = sensor_update();
+        ctrl.filter_data = filter_update(ctrl.sensor_data);
+        ctrl.setpoint_data = setpoints_update(ctrl.filter_data.yaw, tick_time);
         controller_update();
-
-        // Publish controller data for telemetry and status monitoring.
-        xQueueOverwrite(controller_telemetry_q, &ctrl);
-
+        update_queue();
         vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(tick_time));
     }
 }
 
+static void update_queue(void)
+{
+    uint8_t i;
+    for (i = 0; i < MOTOR_NO; i++)
+    {
+        motor_get_data(i, &ctrl.motor_data[i]);
+    }
+    // Publish controller data for telemetry and status monitoring.
+    xQueueOverwrite(controller_telemetry_q, &ctrl);
+}
+
 static void controller_reset(float yaw)
 {
-    init_setpoints(yaw);
-    init_pid_attitude_heading_controller(tick_time * 0.001f);
+    setpoints_init(yaw);
+    pid_attitude_heading_controller_init(tick_time * 0.001f);
 }
 
 static void controller_update(void)
@@ -105,19 +113,19 @@ static void controller_update(void)
     switch (ctrl.ctrl_state)
     {
         case controller_disabled:
-            ctrl.pwm_data = turn_motors_off();
+            motor_turn_motors_off();
             if (!arm_on && throttle_low) ctrl.ctrl_state = start_stage;
             break;
 
         case start_stage:
-            ctrl.pwm_data = turn_motors_off();
+            motor_turn_motors_off();
 
             if (!throttle_low){
                 ctrl.ctrl_state = controller_disabled;
             }
             else if (arm_on)
             {
-                controller_reset(ctrl.filter_data.imu_f_data.yaw);
+                controller_reset(ctrl.filter_data.yaw);
                 ctrl.ctrl_state = controller_enabled;
             }
 
@@ -126,24 +134,17 @@ static void controller_update(void)
         case controller_enabled:
             if (!arm_on)
             {
-                ctrl.pwm_data = turn_motors_off();
+                motor_turn_motors_off();
                 ctrl.ctrl_state = controller_disabled;
                 break;
             }
-
-            ctrl.setpoint_data = update_setpoints(ctrl.filter_data.imu_data.gyroZnf,
-                                                    ctrl.filter_data.imu_f_data.yaw,
-                                                    tick_time);
-
-            ctrl.pwm_data = pid_attitude_heading_controller(ctrl.filter_data.imu_data,
-                                                            ctrl.setpoint_data,
-                                                            ctrl.filter_data);
-
-            set_motors_pwm(ctrl.pwm_data);
+            
+            ctrl.pwm_out = pid_attitude_heading_controller_update(ctrl.sensor_data.imu_data,ctrl.setpoint_data,ctrl.filter_data);
+            motor_set_motors_pwm(ctrl.pwm_out.pwm1,ctrl.pwm_out.pwm2,ctrl.pwm_out.pwm3,ctrl.pwm_out.pwm4);
             break;
 
         default:
-            ctrl.pwm_data = turn_motors_off();
+            motor_turn_motors_off();
             ctrl.ctrl_state = controller_disabled;
             break;
     }

@@ -29,7 +29,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "usb_device.h"
-#include "motor_pwm.h"
+#include "motor.h"
 #include "radio.h"
 #include "sensor.h"
 #include "filter.h"
@@ -130,7 +130,7 @@ void init_hardware(void)
             case APP_FAULT:
             default:
                 if (motor_initialized)
-                    turn_motors_off();
+                    motor_turn_motors_off();
 
                 // Enable CPU cycle counter.
                 CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;

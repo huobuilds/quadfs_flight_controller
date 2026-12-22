@@ -25,6 +25,7 @@
 #include "usbd_cdc_if.h"
 #include <string.h>
 #include "quadfs_def.h"
+#include <stdint.h>
 
 /*
  * QuadFS Binary Messaging Protocol
@@ -55,11 +56,9 @@ static uint8_t tx_buf[261];
 
 extern USBD_HandleTypeDef hUsbDeviceFS;
 
-uint8_t quadfs_msg_send(module_id_t module, msg_type_t type,
-                        const uint8_t *payload, uint8_t len)
+uint8_t quadfs_msg_send(module_id_t module, msg_type_t type, const uint8_t *payload, uint8_t len)
 {
-    USBD_CDC_HandleTypeDef *hcdc =
-        (USBD_CDC_HandleTypeDef *)hUsbDeviceFS.pClassData;
+    USBD_CDC_HandleTypeDef *hcdc = (USBD_CDC_HandleTypeDef *)hUsbDeviceFS.pClassData;
 
     // Check USB availability before modifying the buffer.
     if (hcdc == NULL ||
@@ -98,14 +97,12 @@ uint8_t quadfs_msg_send(module_id_t module, msg_type_t type,
     return CDC_Transmit_FS(tx_buf, pos) == USBD_OK;
 }
 
-uint8_t quadfs_msg_code(module_id_t module, msg_type_t type,
-                        uint8_t code)
+uint8_t quadfs_msg_code(module_id_t module, msg_type_t type, uint8_t code)
 {
     return quadfs_msg_send(module, type, &code, 1U);
 }
 
-uint8_t quadfs_msg_16(module_id_t module, uint8_t data_id,
-                      int32_t value)
+uint8_t quadfs_msg_16(module_id_t module, uint8_t data_id, int32_t value)
 {
     //accept 16bit signed and unsigned range
     if (value < INT16_MIN || value > (int32_t)UINT16_MAX)

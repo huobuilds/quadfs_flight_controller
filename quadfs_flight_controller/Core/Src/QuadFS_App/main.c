@@ -20,14 +20,7 @@
 #include "main.h"
 #include "cmsis_os.h"
 #include "usb_device.h"
-#include <string.h>
-#include <stdio.h>
-#include "sensor.h"
-#include "imu.h"
-#include "filter.h"
-#include "status_monitor.h"
 #include "quadfs_app.h"
-#include "motor_pwm.h"
 
 
 /* Private includes ----------------------------------------------------------*/
@@ -123,7 +116,7 @@ int main(void)
   MX_TIM2_Init();
 
 
-  //esc_calibrate_all();
+  //motor_esc_calibrate_all();
 
   init_hardware();
 

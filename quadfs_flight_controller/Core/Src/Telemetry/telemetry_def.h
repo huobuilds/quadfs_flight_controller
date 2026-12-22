@@ -23,10 +23,18 @@
 #ifndef TELEMETRY_DEF_H
 #define TELEMETRY_DEF_H
 
+typedef enum
+{
+    TX_FLOAT,
+    TX_UINT16,
+    TX_INT16
+} tx_type_t;
+
 typedef struct
 {
-    const float *data;
+    const void *data;
     const char *id;
+    tx_type_t type;
 } tx_t;
 
 #endif // TELEMETRY_DEF_H

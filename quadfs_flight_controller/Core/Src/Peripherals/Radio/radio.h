@@ -22,6 +22,7 @@
  */
 #ifndef RADIO_H
 #define RADIO_H
+#include <stdint.h>
 
 #define channel_on 10
 #define radio_buffer 32
