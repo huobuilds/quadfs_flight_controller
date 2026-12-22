@@ -1,2 +1,5 @@
 # Eclipse and STM32CubeIDE workspace metadata
 .metadata/
+
+# Local VS Code configuration
+.vscode/
